@@ -20,6 +20,7 @@
       --success: #16a34a;
       --warn: #d97706;
       --danger: #dc2626;
+      --danger-hover: #b91c1c;
     }
 
     * {
@@ -151,12 +152,11 @@
       flex: 1;
     }
 
-    /* شريط الجلسة والسحب الموحد */
     .sync-master-card {
       background: var(--card);
       border: 1px solid var(--border);
       border-radius: 14px;
-      padding: 1.25rem;
+      padding: 1.15rem 1.25rem;
       margin-bottom: 1.25rem;
       box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
       display: flex;
@@ -194,22 +194,6 @@
       flex-wrap: wrap;
     }
 
-    .sess-input {
-      padding: 9px 12px;
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      font-size: 12px;
-      width: 210px;
-      outline: none;
-      direction: ltr;
-      background: #f8fafc;
-    }
-
-    .sess-input:focus {
-      border-color: var(--accent);
-      background: #ffffff;
-    }
-
     .btn {
       border: none;
       padding: 9px 16px;
@@ -239,20 +223,6 @@
       background: #dbeafe;
     }
 
-    .btn-pull-all {
-      background: linear-gradient(135deg, #0f172a 0%, #2563eb 100%);
-      color: #ffffff;
-      padding: 11px 22px;
-      font-size: 14px;
-      border-radius: 10px;
-      box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25);
-    }
-
-    .btn-pull-all:hover:not(:disabled) {
-      transform: translateY(-1px);
-      box-shadow: 0 6px 16px rgba(37, 99, 235, 0.35);
-    }
-
     .btn-excel {
       background: var(--success);
       color: #ffffff;
@@ -272,7 +242,18 @@
       background: #e2e8f0;
     }
 
-    /* أزرار التبديل السريع بين المشاريع بعد السحب */
+    .btn-danger {
+      background: #fef2f2;
+      color: var(--danger);
+      border: 1px solid #fecaca;
+    }
+
+    .btn-danger:hover:not(:disabled) {
+      background: var(--danger);
+      color: #ffffff;
+      border-color: var(--danger);
+    }
+
     .project-pills-bar {
       display: flex;
       align-items: center;
@@ -304,7 +285,6 @@
       border-color: var(--primary);
     }
 
-    /* شريط التنبيهات */
     .alert-banner {
       display: none;
       padding: 12px 16px;
@@ -333,7 +313,6 @@
       border: 1px solid #bfdbfe;
     }
 
-    /* بطاقات مؤشرات الأداء KPIs */
     .kpi-grid {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
@@ -376,7 +355,6 @@
       margin-top: 8px;
     }
 
-    /* شريط الفلترة والبحث */
     .filter-toolbar {
       background: var(--card);
       border: 1px solid var(--border);
@@ -432,7 +410,6 @@
       flex-wrap: wrap;
     }
 
-    /* الجدول التفاعلي */
     .table-wrapper {
       background: var(--card);
       border: 1px solid var(--border);
@@ -510,8 +487,6 @@
       header { padding: 1rem; }
       .brand-title h1 { font-size: 1.1rem; }
       .search-input { min-width: 100%; }
-      .sess-input { width: 100%; }
-      .btn-pull-all { width: 100%; justify-content: center; }
     }
   </style>
 </head>
@@ -536,7 +511,7 @@
     <header>
       <div class="brand-title">
         <h1>☁️ أرصدة بودو السحابية (Budu Cloud ERP)</h1>
-        <p>سحب ومزامنة أرصدة جميع المشاريع بضغطة واحدة ومتابعة المخزون</p>
+        <p>متابعة الأرصدة الفعلية لجميع المشاريع وتصفية البيانات وتصديرها</p>
       </div>
       <div class="header-meta">
         <span class="session-pill" id="sessionScopeLabel">جاري التحقق...</span>
@@ -547,7 +522,7 @@
     <main>
       <div id="alertBanner" class="alert-banner"></div>
 
-      <!-- شريط حالة الجلسة وزر السحب الموحد لجميع المشاريع -->
+      <!-- شريط حالة الجلسة ونسخ كود أداة الربط -->
       <div class="sync-master-card">
         <div class="session-status-box">
           <span id="sessionDot" class="status-dot"></span>
@@ -556,23 +531,19 @@
               حالة جلسة الربط السحابي (Budu Session)
             </div>
             <div id="sessionTimeText" style="font-size: 12px; color: var(--muted);">
-              آخر ربط للجلسة: جاري الفحص...
+              آخر مزامنة للجلسة: جاري الفحص...
             </div>
           </div>
         </div>
 
         <div class="bridge-controls">
-          <input type="text" id="manualPhpSessId" class="sess-input" placeholder="PHPSESSID اختياري (عند انتهاء الجلسة)" />
           <button type="button" id="copyBridgeBtn" class="btn btn-bridge" onclick="copyMobileBridgeCode()">
-            🔗 نسخ كود جسر الربط
-          </button>
-          <button type="button" id="pullAllBtn" class="btn btn-pull-all" onclick="pullAllProjectsStock()">
-            ⚡ سحب أرصدة جميع المشاريع الآن (5 مشاريع)
+            🔗 نسخ كود أداة السحب التلقائي (للمفضلة)
           </button>
         </div>
       </div>
 
-      <!-- أزرار الاختيار السريع للمشروع بعد السحب -->
+      <!-- أزرار الاختيار السريع للمشاريع -->
       <div class="project-pills-bar" id="projectPillsBar"></div>
 
       <!-- بطاقات مؤشرات الأداء KPIs -->
@@ -593,7 +564,7 @@
         </div>
       </div>
 
-      <!-- شريط الفلترة والبحث والتصدير -->
+      <!-- شريط الفلترة والبحث والإجراءات -->
       <div class="filter-toolbar">
         <div class="search-group">
           <input type="text" id="searchInput" class="search-input" placeholder="🔍 ابحث بكود الصنف، اسم الصنف، المجموعة، أو المخزن..." />
@@ -608,6 +579,9 @@
           </button>
           <button type="button" class="btn btn-excel" onclick="exportStockToExcel()">
             ⬇️ تصدير Excel
+          </button>
+          <button type="button" id="clearAllStockBtn" class="btn btn-danger" style="display: none;" onclick="clearAllBuduStock()">
+            🗑️ مسح كل الأرصدة
           </button>
         </div>
       </div>
@@ -634,8 +608,9 @@
 
   <script>
     const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbygq-dtkn7FLlInFM4p3Z9CbGfcW1zzJBix7ywFTgMEAnwbPbwHgNEbAB6V8KZKjrNIyg/exec";
-    const BRIDGE_CODE = `javascript:(function(){const u="https://script.google.com/macros/s/AKfycbygq-dtkn7FLlInFM4p3Z9CbGfcW1zzJBix7ywFTgMEAnwbPbwHgNEbAB6V8KZKjrNIyg/exec";const s="ALKARMA_EMPEROR_2026_SECURE";const c=document.cookie;fetch(u,{method:"POST",mode:"no-cors",body:JSON.stringify({action:"SAVE_BUDU_BRIDGE",secret:s,cookieStr:c})});const o=XMLHttpRequest.prototype.send;XMLHttpRequest.prototype.send=function(b){this.addEventListener("load",async function(){try{const j=JSON.parse(this.responseText);if(j&&Array.isArray(j.data)&&j.data.length>0&&!String(b).includes("EMP=1")){await fetch(u,{method:"POST",mode:"no-cors",body:JSON.stringify({action:"SAVE_BUDU_BRIDGE",secret:s,cookieStr:document.cookie,rawBody:String(b)})});let fb=String(b).replace(/RequestSize=\\d+/g,"RequestSize=3000").replace(/RequestIndex=\\d+/g,"RequestIndex=0").replace(/PageIndex=\\d+/g,"PageIndex=1")+"&EMP=1";const r=await fetch("https://app.buducloud.com/SCM/249.php?mid=3&ppk=253",{method:"POST",credentials:"include",headers:{"content-type":"application/x-www-form-urlencoded; charset=UTF-8","x-requested-with":"XMLHttpRequest"},body:fb});const fj=await r.json();const items=(fj&&fj.data)?fj.data:j.data;await fetch(u,{method:"POST",mode:"no-cors",body:JSON.stringify({action:"SYNC_BUDU_STOCK",secret:s,items:items})});alert("✅ تم ربط الجلسة وسحب "+items.length+" صنف لإمبراطور!");}}catch(e){}});return o.apply(this,arguments);};alert("👑 تم تفعيل ربط الجلسة! اضغط بحث في بودو الآن.");})();`;
+    const BRIDGE_CODE = 'javascript:(function(){const u="https://script.google.com/macros/s/AKfycbygq-dtkn7FLlInFM4p3Z9CbGfcW1zzJBix7ywFTgMEAnwbPbwHgNEbAB6V8KZKjrNIyg/exec";const s="ALKARMA_EMPEROR_2026_SECURE";const projs=[{id:"541",t:"1010103 - kay",n:"كاي"},{id:"561",t:"1010101 - Karma Gates",n:"كارما جيتس"},{id:"581",t:"1010102 - Novella",n:"نوفيلا"},{id:"601",t:"1010104 - Vaha",n:"فاها"},{id:"641",t:"101010 - Lamanga",n:"لامانجا"}];const topWin=window.top||window;const topDoc=topWin.document;fetch(u,{method:"POST",mode:"no-cors",body:JSON.stringify({action:"SAVE_BUDU_BRIDGE",secret:s,cookieStr:document.cookie})});topWin.__empStore={};let bar=topDoc.getElementById("empSyncBar");if(!bar){bar=topDoc.createElement("div");bar.id="empSyncBar";bar.style.cssText="position:fixed;top:10px;left:50%;transform:translateX(-50%);background:#0f172a;color:#f8fafc;border:2px solid #2563eb;padding:12px 18px;border-radius:12px;font-family:Tahoma,sans-serif;font-size:13px;z-index:999999;box-shadow:0 10px 30px rgba(0,0,0,0.45);direction:rtl;text-align:center;min-width:350px;max-width:95vw;";topDoc.body.appendChild(bar);}function renderBar(msg){const badges=projs.map(p=>{const cnt=topWin.__empStore[p.id]?topWin.__empStore[p.id].length:0;const bg=cnt>0?"#166534":"#1e293b";const bd=cnt>0?"#22c55e":"#475569";return \'<span style="display:inline-block;margin:3px;padding:4px 10px;border-radius:999px;background:\'+bg+\';border:1px solid \'+bd+\';font-size:12px;">\'+p.n+\': <b>\'+cnt+\'</b></span>\';}).join("");const total=Object.values(topWin.__empStore).reduce((a,b)=>a+b.length,0);bar.innerHTML=\'<div style="font-weight:bold;color:#38bdf8;margin-bottom:6px;">\'+msg+\'</div><div>\'+badges+\'</div><div style="margin-top:6px;font-size:11px;color:#94a3b8;">الإجمالي الفعلي بدون تكرار: <b style="color:#fff;">\'+total+\'</b> صنف</div>\';}function buildBodyForProject(baseBs,p,pageIdx,reqSize){const reqIdx=(pageIdx-1)*reqSize;const parts=baseBs.split("&").filter(x=>x&&!x.startsWith("EMP="));const out=parts.map(part=>{const eq=part.indexOf("=");if(eq<0)return part;const rawK=part.slice(0,eq);let decK="";try{decK=decodeURIComponent(rawK.replace(/\\+/g," "));}catch(e){decK=rawK;}if(decK==="ParamParam[0][value]")return rawK+"="+encodeURIComponent(p.id);if(decK==="ParamParam[0][valueTitle]")return rawK+"="+encodeURIComponent(p.t).replace(/%20/g,"+");if(decK==="PageSize")return rawK+"="+reqSize;if(decK==="RequestSize")return rawK+"="+reqSize;if(decK==="RequestIndex")return rawK+"="+reqIdx;if(decK==="PageIndex")return rawK+"="+pageIdx;return part;});out.push("EMP=1");return out.join("&");}async function fetchProjectRows(baseBs,p,targetUrl){let collected=[];const bBig=buildBodyForProject(baseBs,p,1,3000);try{const r=await fetch(targetUrl,{method:"POST",credentials:"include",headers:{"content-type":"application/x-www-form-urlencoded; charset=UTF-8","x-requested-with":"XMLHttpRequest"},body:bBig});const j=await r.json();if(j&&Array.isArray(j.data)&&j.data.length>0){return j.data;}}catch(e){}for(let pg=1;pg<=40;pg++){const b50=buildBodyForProject(baseBs,p,pg,50);try{const r=await fetch(targetUrl,{method:"POST",credentials:"include",headers:{"content-type":"application/x-www-form-urlencoded; charset=UTF-8","x-requested-with":"XMLHttpRequest"},body:b50});const j=await r.json();if(!j||!Array.isArray(j.data)||j.data.length===0)break;collected=collected.concat(j.data);if(j.data.length<50)break;}catch(e){break;}}return collected;}function getWins(w){let list=[w];try{w.document.querySelectorAll("iframe,frame").forEach(f=>{try{if(f.contentWindow&&f.contentWindow.document)list=list.concat(getWins(f.contentWindow));}catch(e){}});}catch(e){}return list;}function hookWin(win){if(!win||win.__empHooked)return;win.__empHooked=true;const origOpen=win.XMLHttpRequest.prototype.open;win.XMLHttpRequest.prototype.open=function(m,url){this.__empUrl=url;return origOpen.apply(this,arguments);};const origSend=win.XMLHttpRequest.prototype.send;win.XMLHttpRequest.prototype.send=function(b){const bs=String(b||"");if(bs.includes("TableITEMS_ON_HAND")&&bs.includes("fn=GetDataSource")&&!bs.includes("EMP=1")){const targetUrl=this.__empUrl||"249.php?mid=3&ppk=253";this.addEventListener("load",async function(){try{const j=JSON.parse(this.responseText);if(!j||!Array.isArray(j.data)||j.data.length===0)return;if(topWin.__empBusy)return;topWin.__empBusy=true;topWin.__empStore={};const globalSeen=new Set();for(let i=0;i<projs.length;i++){const p=projs[i];renderBar("⏳ جاري سحب أرصدة ("+p.n+") تلقائياً ["+(i+1)+"/5]...");const rows=await fetchProjectRows(bs,p,targetUrl);const clean=[];rows.forEach(item=>{const realOrg=String(item.MASTER_ORG_STRUCTURE||p.id).trim();const key=realOrg+"_"+String(item.CODE||"").trim()+"_"+String(item.LOCATION_NAME||"").trim();if(!globalSeen.has(key)){globalSeen.add(key);clean.push(item);}});if(clean.length>0)topWin.__empStore[p.id]=clean;renderBar("⏳ اكتمل ("+p.n+") — جاري استكمال الباقي...");}const allItems=Object.values(topWin.__empStore).flat();if(allItems.length>0){renderBar("☁️ جاري رفع ("+allItems.length+") صنف حقيقي إلى منظومة إمبراطور...");await fetch(u,{method:"POST",mode:"no-cors",body:JSON.stringify({action:"SYNC_BUDU_STOCK",secret:s,items:allItems})});const summary=projs.map(p=>p.n+": "+(topWin.__empStore[p.id]?topWin.__empStore[p.id].length:0)).join(" | ");renderBar("✅ تم السحب التلقائي والرفع بنجاح!");alert("✅ تم سحب جميع المشاريع تلقائياً ("+allItems.length+" صنف):\\n"+summary);}else{renderBar("⚠️ لم يتم العثور على أصناف.");}topWin.__empBusy=false;}catch(e){topWin.__empBusy=false;renderBar("❌ خطأ: "+e.message);}});}return origSend.apply(this,arguments);};}const allWins=getWins(topWin);allWins.forEach(hookWin);renderBar("👑 جاري تشغيل السحب التلقائي للمشاريع الخمسة...");let clicked=false;for(const w of allWins){try{const rb=Array.from(w.document.querySelectorAll("button,input[type=\'button\'],input[type=\'submit\'],span.ui-button-text,a")).find(el=>{const t=(el.innerText||el.value||"").trim();return t==="بحث"||t.toLowerCase()==="search";});const sb=rb?(rb.closest("button,a,input")||rb):null;if(sb){sb.click();clicked=true;break;}}catch(e){}}if(!clicked){renderBar("👑 الأداة جاهزة: اضغط زر (بحث) مرة واحدة فقط وستسحب الأداة باقي المشاريع تلقائياً");}})();';
 
+    let currentUserEmail = '';
     let currentUserRole = '';
     let isSuperAdmin = false;
     let allStockItems = [];
@@ -668,6 +643,7 @@
           return;
         }
 
+        currentUserEmail = String(session.user.email || '').trim();
         currentUserRole = String(session.user.role || '').toUpperCase();
         isSuperAdmin = (currentUserRole === 'SUPER_ADMIN');
 
@@ -683,6 +659,7 @@
 
         if (isSuperAdmin) {
           document.getElementById('kpiCostCard').style.display = 'block';
+          document.getElementById('clearAllStockBtn').style.display = 'inline-flex';
         }
 
         document.getElementById('sessionScopeLabel').textContent =
@@ -720,7 +697,7 @@
     async function copyMobileBridgeCode() {
       try {
         await navigator.clipboard.writeText(BRIDGE_CODE);
-        showBanner('✅ تم نسخ كود جسر الربط بنجاح! احفظه في مفضلة المتصفح باسم "ربط" ثم اضغط عليه داخل تبويب بودو.', 'success');
+        showBanner('✅ تم نسخ كود أداة السحب التلقائي بنجاح! احفظه في مفضلة المتصفح باسم "ربط" ثم اضغط عليه داخل تبويب بودو.', 'success');
       } catch (e) {
         const temp = document.createElement('textarea');
         temp.value = BRIDGE_CODE;
@@ -728,7 +705,7 @@
         temp.select();
         document.execCommand('copy');
         document.body.removeChild(temp);
-        showBanner('✅ تم نسخ كود جسر الربط بنجاح! احفظه في مفضلة المتصفح باسم "ربط".', 'success');
+        showBanner('✅ تم نسخ كود أداة السحب التلقائي بنجاح! احفظه في مفضلة المتصفح باسم "ربط".', 'success');
       }
     }
 
@@ -779,12 +756,12 @@
 
         const sessionDot = document.getElementById('sessionDot');
         const sessionTimeText = document.getElementById('sessionTimeText');
-        if (data.sessionTime) {
+        if (data.sessionTime && data.sessionTime !== 'غير مربوط') {
           sessionDot.classList.remove('warn');
-          sessionTimeText.textContent = `آخر ربط للجلسة: ${data.sessionTime}`;
+          sessionTimeText.textContent = `آخر مزامنة للجلسة: ${data.sessionTime}`;
         } else {
           sessionDot.classList.add('warn');
-          sessionTimeText.textContent = 'لم يتم ربط جلسة بودو بعد — استخدم كود الجسر أو أدخل PHPSESSID.';
+          sessionTimeText.textContent = 'لم يتم ربط جلسة بودو بعد — استخدم مفضلة "ربط" داخل تبويب بودو.';
         }
 
         populateProjectSelectors(allStockItems);
@@ -794,12 +771,55 @@
       }
     }
 
+    async function clearAllBuduStock() {
+      if (!isSuperAdmin) return;
+
+      const confirmed = confirm(
+        '⚠️ هل أنت متأكد من مسح جميع أرصدة بودو المحفوظة حالياً؟\n\nسيتم تفريغ الجدول بالكامل استعداداً لسحب أحدث الأرصدة من نظام بودو.'
+      );
+      if (!confirmed) return;
+
+      hideBanner();
+      const clearBtn = document.getElementById('clearAllStockBtn');
+      const originalHtml = clearBtn.innerHTML;
+      clearBtn.disabled = true;
+      clearBtn.innerHTML = '⏳ جاري مسح الأرصدة...';
+
+      try {
+        const res = await fetch(SCRIPT_URL, {
+          method: 'POST',
+          redirect: 'follow',
+          credentials: 'omit',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: "CLEAR_BUDU_STOCK",
+            adminEmail: currentUserEmail
+          })
+        });
+
+        const data = await res.json();
+        if (data && data.success) {
+          allStockItems = [];
+          filteredItems = [];
+          document.getElementById('projectFilterSelect').value = 'ALL';
+          showBanner(`✅ ${data.message}`, 'success');
+          await loadBuduStock();
+        } else {
+          showBanner(`❌ ${(data && data.message) ? data.message : 'تعذر مسح الأرصدة'}`, 'danger');
+        }
+      } catch (err) {
+        showBanner('❌ حدث خطأ في الاتصال بالخادم أثناء محاولة مسح الأرصدة.', 'danger');
+      } finally {
+        clearBtn.innerHTML = originalHtml;
+        clearBtn.disabled = false;
+      }
+    }
+
     function populateProjectSelectors(items) {
       const select = document.getElementById('projectFilterSelect');
       const pillsBar = document.getElementById('projectPillsBar');
       const currentVal = select.value;
 
-      // حساب عدد الأصناف لكل مشروع
       const projectCounts = new Map();
       items.forEach(item => {
         const p = String(item.project || '').trim();
@@ -810,7 +830,6 @@
 
       const uniqueProjects = Array.from(projectCounts.keys());
 
-      // تحديث القائمة المنسدلة
       select.innerHTML = `<option value="ALL">جميع المشاريع (${items.length} صنف)</option>`;
       uniqueProjects.forEach(proj => {
         const opt = document.createElement('option');
@@ -821,9 +840,10 @@
 
       if (uniqueProjects.includes(currentVal)) {
         select.value = currentVal;
+      } else {
+        select.value = 'ALL';
       }
 
-      // بناء أزرار الاختيار السريع للمشاريع
       if (uniqueProjects.length > 0) {
         let pillsHtml = `<button type="button" class="proj-tab-btn ${select.value === 'ALL' ? 'active' : ''}" onclick="selectProjectQuick('ALL')">📋 الكل (${items.length})</button>`;
         uniqueProjects.forEach(proj => {
@@ -841,48 +861,6 @@
       select.value = projectName;
       populateProjectSelectors(allStockItems);
       applyFiltersAndRender();
-    }
-
-    // زر السحب الموحد لجميع المشاريع الخمسة دفعة واحدة
-    async function pullAllProjectsStock() {
-      hideBanner();
-      const pullBtn = document.getElementById('pullAllBtn');
-      pullBtn.disabled = true;
-      const originalHtml = pullBtn.innerHTML;
-      pullBtn.innerHTML = '⏳ جاري سحب أرصدة المشاريع الخمسة من بودو...';
-
-      const phpSessId = document.getElementById('manualPhpSessId').value.trim();
-
-      try {
-        const res = await fetch(SCRIPT_URL, {
-          method: 'POST',
-          redirect: 'follow',
-          credentials: 'omit',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({
-            action: "PULL_BUDU_DIRECT",
-            pullAll: true,
-            phpSessId: phpSessId
-          })
-        });
-
-        const data = await res.json();
-
-        if (data && data.success) {
-          showBanner(`✅ ${data.message}`, 'success');
-          await loadBuduStock();
-        } else if (data && data.needNewSession) {
-          document.getElementById('sessionDot').classList.add('warn');
-          showBanner(`⚠️ ${data.message}`, 'danger');
-        } else {
-          showBanner(`❌ ${(data && data.message) ? data.message : 'تعذر السحب من خادم بودو'}`, 'danger');
-        }
-      } catch (err) {
-        showBanner('❌ حدث خطأ في الشبكة أثناء محاولة السحب من الخادم.', 'danger');
-      } finally {
-        pullBtn.innerHTML = originalHtml;
-        pullBtn.disabled = false;
-      }
     }
 
     document.getElementById('searchInput').addEventListener('input', applyFiltersAndRender);
@@ -927,7 +905,7 @@
       const colSpan = isSuperAdmin ? 10 : 9;
 
       if (!items || items.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="${colSpan}" style="text-align:center; padding:36px; color:var(--muted);">لا توجد أصناف مطابقة لمعايير البحث أو الفلترة الحالية.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="${colSpan}" style="text-align:center; padding:36px; color:var(--muted);">لا توجد أصناف معروضة حالياً. يمكنك سحب الأرصدة من نظام بودو ثم الضغط على "تحديث العرض".</td></tr>`;
         return;
       }
 
