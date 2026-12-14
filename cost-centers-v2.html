@@ -80,7 +80,7 @@
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
       gap: 16px;
-      margin-bottom: 20px;
+      margin-bottom: 16px;
     }
     .card {
       background: var(--bg-card);
@@ -88,6 +88,39 @@
       border-radius: 12px;
       padding: 18px;
       box-shadow: 0 4px 20px rgba(0,0,0,0.28);
+    }
+    .danger-card {
+      background: rgba(239, 68, 68, 0.06);
+      border: 1px solid rgba(239, 68, 68, 0.45);
+      border-radius: 12px;
+      padding: 16px 18px;
+      margin-bottom: 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 14px;
+    }
+    .danger-card-info h3 {
+      margin: 0 0 6px 0;
+      color: #fca5a5;
+      font-size: 15px;
+    }
+    .danger-card-info p {
+      margin: 0;
+      color: var(--text-muted);
+      font-size: 13px;
+      line-height: 1.6;
+    }
+    .danger-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .danger-actions .btn {
+      width: auto;
+      padding: 9px 14px;
     }
     .card h3 {
       margin: 0 0 8px 0;
@@ -116,6 +149,7 @@
     .btn-success { background: var(--success); color: #052e16; }
     .btn-danger { background: var(--danger); color: #fff; }
     .btn-outline { background: transparent; border: 1px solid var(--border); color: var(--text-main); }
+    .btn-outline-danger { background: transparent; border: 1px solid var(--danger); color: #fca5a5; }
     .btn-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
     .btn-row .btn { flex: 1; min-width: 120px; }
     .input-box {
@@ -168,6 +202,10 @@
       font-weight: 800;
       color: #082f49;
       line-height: 24px;
+    }
+    .progress-bar.danger-progress {
+      background: linear-gradient(90deg, #f59e0b, #ef4444);
+      color: #fff;
     }
     .diag-box {
       display: none;
@@ -242,7 +280,7 @@
 
 <div class="container">
   <div class="notice-banner">
-    <span>هذه نسخة مستقلة ومعزولة تماماً عن النسخة المستقرة الأولى. تعمل عبر طلبات الشبكة المباشرة مع حماية منع التكرار وإمكانية التجربة على صنف واحد أولاً.</span>
+    <span>هذه نسخة مستقلة تعمل عبر طلبات الشبكة المباشرة مع قراءة حقيقية للسطور المحفوظة، وحماية منع التكرار، وإمكانية التفريغ الكامل مع النسخ الاحتياطي.</span>
     <button id="btnDiagnose" class="btn btn-turbo" style="width:auto; padding:7px 16px;" disabled onclick="runDiagnostics()">فحص التوافق والقوائم</button>
   </div>
 
@@ -280,6 +318,23 @@
       <div class="btn-row">
         <button id="btnStop" class="btn btn-danger" style="display:none;" onclick="requestStop()">إيقاف فوري</button>
       </div>
+    </div>
+  </div>
+
+  <div class="danger-card">
+    <div class="danger-card-info">
+      <h3>5. تفريغ مراكز التكلفة المحفوظة على البودو (إجراء حساس)</h3>
+      <p>يمسح جميع سطور توزيع مراكز التكلفة المسجلة على أصناف هذا الإذن في البودو لإعادة توزيعها من الصفر.</p>
+      <label class="toggle-row" style="margin:8px 0 0 0;">
+        <input type="checkbox" id="chkAutoBackupClear" checked />
+        <span>تصدير نسخة احتياطية إكسيل تلقائياً بكل السطور التي تم مسحها</span>
+      </label>
+    </div>
+    <div class="danger-actions">
+      <button id="btnBackupCurrent" class="btn btn-outline" disabled onclick="exportCurrentBuduDistributions()">نسخة احتياطية للحالي</button>
+      <button id="btnClearFirst" class="btn btn-gold" disabled onclick="executeClearCostCenters(true)">تجربة تفريغ أول صنف</button>
+      <button id="btnClearAll" class="btn btn-danger" disabled onclick="executeClearCostCenters(false)">تفريغ كل أصناف الإذن</button>
+      <button id="btnStopClear" class="btn btn-outline-danger" style="display:none;" onclick="requestStop()">إيقاف التفريغ</button>
     </div>
   </div>
 
@@ -335,6 +390,7 @@
           <thead>
             <tr>
               <th>التاريخ والوقت</th>
+              <th>العملية</th>
               <th>المستخدم</th>
               <th>رقم الإذن</th>
               <th>المشروع</th>
@@ -360,6 +416,7 @@
   let trxData = null;
   let validatedRows = [];
   let executionResults = [];
+  let clearItemStatuses = [];
   let isRunning = false;
   let stopRequested = false;
 
@@ -435,7 +492,7 @@
   }
 
   function handleBridgePillClick() {
-    const customId = prompt('أدخل معرّف إضافة النسخة السريعة المعزولة (Emperor Sys - BuduCloud Turbo v2):', extensionId);
+    const customId = prompt('أدخل معرّف إضافة النسخة السريعة (Emperor Sys - BuduCloud Turbo v2):', extensionId);
     if (customId && customId.trim()) {
       extensionId = customId.trim();
       localStorage.setItem('emperor_bridge_v2_id', extensionId);
@@ -446,7 +503,7 @@
   function sendToBridge(payload) {
     return new Promise((resolve, reject) => {
       if (!extensionId) {
-        return reject('يرجى الضغط على شارة جسر النسخة السريعة بالأعلى ولصق معرّف الإضافة الجديدة أولاً.');
+        return reject('يرجى الضغط على شارة جسر النسخة السريعة بالأعلى ولصق معرّف الإضافة أولاً.');
       }
       if (!window.chrome || !chrome.runtime || !chrome.runtime.sendMessage) {
         return reject('يرجى فتح الصفحة من متصفح جوجل كروم.');
@@ -475,7 +532,36 @@
     }
   }
 
+  function setBusyUiState(busy, mode = 'dist') {
+    const hasTrx = Boolean(trxData && trxData.items && trxData.items.length > 0);
+    const hasValidSheet = validatedRows.length > 0 && validatedRows.every(r => r.errors.length === 0);
+
+    document.getElementById('btnPull').disabled = busy;
+    document.getElementById('btnExport').disabled = busy || !hasTrx;
+    document.getElementById('btnDiagnose').disabled = busy || !hasTrx;
+    document.getElementById('excelFile').disabled = busy;
+
+    document.getElementById('btnTestOne').disabled = busy || !hasValidSheet;
+    document.getElementById('btnExecute').disabled = busy || !hasValidSheet;
+
+    document.getElementById('btnBackupCurrent').disabled = busy || !hasTrx;
+    document.getElementById('btnClearFirst').disabled = busy || !hasTrx;
+    document.getElementById('btnClearAll').disabled = busy || !hasTrx;
+
+    const btnStop = document.getElementById('btnStop');
+    const btnStopClear = document.getElementById('btnStopClear');
+
+    btnStop.style.display = (busy && mode === 'dist') ? 'inline-flex' : 'none';
+    btnStop.disabled = false;
+    btnStop.textContent = 'إيقاف فوري';
+
+    btnStopClear.style.display = (busy && (mode === 'clear' || mode === 'backup')) ? 'inline-flex' : 'none';
+    btnStopClear.disabled = false;
+    btnStopClear.textContent = mode === 'backup' ? 'إيقاف السحب' : 'إيقاف التفريغ';
+  }
+
   async function pullFromBudu() {
+    if (isRunning) return;
     const btn = document.getElementById('btnPull');
     btn.disabled = true;
     btn.textContent = 'جاري سحب البيانات...';
@@ -484,10 +570,7 @@
       trxData = res.data;
       validatedRows = [];
       executionResults = [];
-      document.getElementById('btnExport').disabled = false;
-      document.getElementById('btnDiagnose').disabled = !trxData.items.length;
-      document.getElementById('btnExecute').disabled = true;
-      document.getElementById('btnTestOne').disabled = true;
+      clearItemStatuses = new Array(trxData.items.length);
 
       document.getElementById('trxBox').style.display = 'grid';
       document.getElementById('stMasterPk').textContent = trxData.masterPk;
@@ -501,21 +584,21 @@
       document.getElementById('stTotalCost').textContent = totalCost.toFixed(2);
 
       renderBaseItems(trxData.items);
-      document.getElementById('tableHint').textContent = `تم سحب ${trxData.items.length} صنف بنجاح. يمكنك الضغط على فحص التوافق أو تحميل شيت الإكسيل.`;
+      document.getElementById('tableHint').textContent = `تم سحب ${trxData.items.length} صنف بنجاح. يمكنك الآن توزيع شيت جديد أو تفريغ التوزيعات الحالية على البودو.`;
       pingBridge();
     } catch (err) {
       alert('خطأ أثناء السحب: ' + err);
     } finally {
-      btn.disabled = false;
       btn.textContent = 'سحب سطور الإذن المفتوح';
+      setBusyUiState(false);
     }
   }
 
   async function runDiagnostics() {
-    if (!trxData || !trxData.items.length) return;
+    if (!trxData || !trxData.items.length || isRunning) return;
     const box = document.getElementById('diagBox');
     box.style.display = 'block';
-    box.innerHTML = 'جاري فحص التوافق وسرعة الاستجابة وقوائم مراكز التكلفة...';
+    box.innerHTML = 'جاري فحص التوافق وسرعة الاستجابة والسطور المحفوظة...';
 
     try {
       const firstItem = trxData.items[0];
@@ -533,8 +616,8 @@
         <strong style="color:var(--turbo);">نتيجة الفحص السريع على الصنف الأول:</strong><br/>
         • زمن قراءة صفحة الصنف: <strong>${r.getMs} مللي ثانية</strong><br/>
         • رمز الأمان: <strong>${r.tokenFound ? 'تم استخراجه بنجاح (' + r.tokenLength + ' حرف)' : 'غير موجود - يرجى إعلامي'}</strong><br/>
-        • السطور المحفوظة مسبقاً على هذا الصنف: <strong>${r.existingRowsCount}</strong><br/>
-        • خيارات قائمة الأبعاد المباشرة: <strong>${r.parentSelectCount}</strong> | قائمة البُعد المكتشفة: <strong>${r.detectedParentLov}</strong> | قائمة مراكز التكلفة: <strong>${r.detectedCcLov}</strong><br/>
+        • السطور المحفوظة فعلياً على الصنف الأول في البودو: <strong>${r.existingRowsCount}</strong><br/>
+        • قائمة الأبعاد: <strong>${r.detectedParentLov}</strong> | قائمة مراكز التكلفة: <strong>${r.detectedCcLov}</strong><br/>
         • القوائم المفحوصة:<br/>${lovSummary}
       `;
     } catch (err) {
@@ -542,22 +625,32 @@
     }
   }
 
-  function renderBaseItems(items) {
+  function renderBaseItems(items, statusList = null) {
     const tbody = document.getElementById('tableBody');
-    tbody.innerHTML = items.map(item => `
-      <tr>
-        <td>${item.serial}</td>
-        <td>${item.detailPk}</td>
-        <td>${item.itemCode}</td>
-        <td>${item.itemName}</td>
-        <td>${item.warehouseCostCenter || '-'}</td>
-        <td>${Number(item.totalCost).toFixed(2)}</td>
-        <td>-</td>
-        <td>-</td>
-        <td>-</td>
-        <td><span class="badge-warn">بانتظار الشيت</span></td>
-      </tr>
-    `).join('');
+    tbody.innerHTML = items.map((item, idx) => {
+      let badge = '<span class="badge-warn">بانتظار الشيت أو التفريغ</span>';
+      if (statusList && statusList[idx]) {
+        const st = statusList[idx];
+        if (st.type === 'OK') badge = `<span class="badge-ok">${st.msg}</span>`;
+        else if (st.type === 'SKIP') badge = `<span class="badge-skip">${st.msg}</span>`;
+        else if (st.type === 'ERR') badge = `<span class="badge-err">${st.msg}</span>`;
+        else badge = `<span class="badge-warn">${st.msg}</span>`;
+      }
+      return `
+        <tr>
+          <td>${item.serial}</td>
+          <td>${item.detailPk}</td>
+          <td>${item.itemCode}</td>
+          <td>${item.itemName}</td>
+          <td>${item.warehouseCostCenter || '-'}</td>
+          <td>${Number(item.totalCost).toFixed(2)}</td>
+          <td>-</td>
+          <td>-</td>
+          <td>-</td>
+          <td>${badge}</td>
+        </tr>
+      `;
+    }).join('');
   }
 
   function exportTemplate() {
@@ -601,6 +694,228 @@
     XLSX.utils.book_append_sheet(wb, wsGuide, 'Instructions');
 
     XLSX.writeFile(wb, `Budu_TurboV2_Trx_${trxData.refNo || trxData.masterPk}.xlsx`);
+  }
+
+  function downloadBackupExcel(backupEntries, filePrefix) {
+    if (!backupEntries.length) return;
+    const wb = XLSX.utils.book_new();
+    const ws = XLSX.utils.json_to_sheet(backupEntries);
+    ws['!cols'] = [
+      { wch: 11 }, { wch: 7 }, { wch: 13 }, { wch: 34 },
+      { wch: 11 }, { wch: 24 }, { wch: 12 }, { wch: 26 },
+      { wch: 22 }, { wch: 13 }
+    ];
+    XLSX.utils.book_append_sheet(wb, ws, 'Budu_Backup');
+    const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
+    XLSX.writeFile(wb, `${filePrefix}_${trxData.refNo || trxData.masterPk}_${stamp}.xlsx`);
+  }
+
+  async function exportCurrentBuduDistributions() {
+    if (!trxData || !trxData.items.length || isRunning) return;
+
+    isRunning = true;
+    stopRequested = false;
+    setBusyUiState(true, 'backup');
+
+    const pWrap = document.getElementById('progressWrap');
+    const pBar = document.getElementById('progressBar');
+    pWrap.style.display = 'block';
+    pBar.classList.remove('danger-progress');
+
+    clearItemStatuses = new Array(trxData.items.length);
+    const backupEntries = [];
+    const startedAt = Date.now();
+    let totalFoundLines = 0;
+
+    try {
+      for (let i = 0; i < trxData.items.length; i++) {
+        if (stopRequested) break;
+        const item = trxData.items[i];
+
+        try {
+          const res = await sendToBridge({
+            action: 'FETCH_ITEM_COST_CENTERS',
+            org: trxData.org || '421',
+            detailPk: item.detailPk
+          });
+          const rows = res.rows || [];
+          totalFoundLines += rows.length;
+
+          rows.forEach(r => {
+            backupEntries.push({
+              Detail_PK: Number(item.detailPk),
+              Serial: Number(item.serial),
+              Item_Code: item.itemCode,
+              Item_Name: item.itemName,
+              Budu_Row_PK: Number(r.pk),
+              Dimension: r.parentText || r.parentId,
+              Cost_Center_ID: r.ccId,
+              Cost_Center_Name: r.ccText,
+              Cost_Center_Code: r.ccCode,
+              Value: Number(r.value)
+            });
+          });
+
+          clearItemStatuses[i] = rows.length > 0
+            ? { type: 'OK', msg: `تم سحب ${rows.length} سطر للنسخة الاحتياطية` }
+            : { type: 'SKIP', msg: 'فارغ (0 سطور)' };
+        } catch (err) {
+          clearItemStatuses[i] = { type: 'ERR', msg: String(err) };
+        }
+
+        const elapsedSec = Math.max(0.1, (Date.now() - startedAt) / 1000);
+        const pct = Math.round(((i + 1) / trxData.items.length) * 100);
+        pBar.style.width = pct + '%';
+        pBar.textContent = `${pct}% (${i + 1} / ${trxData.items.length}) — إجمالي السطور: ${totalFoundLines}`;
+        document.getElementById('stElapsed').textContent = elapsedSec.toFixed(1) + ' ثانية';
+        renderBaseItems(trxData.items, clearItemStatuses);
+      }
+
+      if (backupEntries.length > 0) {
+        downloadBackupExcel(backupEntries, 'Backup_CostCenters_Trx');
+        document.getElementById('tableHint').textContent = `تم سحب وتصدير نسخة احتياطية تحتوي على ${backupEntries.length} سطر توزيع محفوظ.`;
+      } else {
+        document.getElementById('tableHint').textContent = 'لا توجد أي سطور مراكز تكلفة محفوظة حالياً في هذا الإذن على البودو.';
+      }
+    } finally {
+      isRunning = false;
+      setBusyUiState(false);
+    }
+  }
+
+  async function executeClearCostCenters(testFirstOnly) {
+    if (!trxData || !trxData.items.length || isRunning) return;
+
+    const refLabel = String(trxData.refNo || trxData.masterPk).trim();
+
+    if (testFirstOnly) {
+      const okFirst = confirm(`سيتم مسح جميع سطور مراكز التكلفة المحفوظة على البودو للصنف الأول فقط (كود: ${trxData.items[0].itemCode}). هل تريد المتابعة؟`);
+      if (!okFirst) return;
+    } else {
+      const typed = prompt(
+        `تحذير: أنت على وشك مسح جميع توزيعات مراكز التكلفة المحفوظة على البودو لكل أصناف الإذن (${trxData.items.length} صنف).\n\nلتأكيد العملية، اكتب رقم الإذن التالي بالضبط:\n${refLabel}`
+      );
+      if (typed === null) return;
+      if (typed.trim() !== refLabel) {
+        alert('رقم الإذن المدخل غير مطابق. تم إلغاء عملية التفريغ حمايةً للبيانات.');
+        return;
+      }
+    }
+
+    isRunning = true;
+    stopRequested = false;
+    setBusyUiState(true, 'clear');
+    document.getElementById('btnExportErrors').style.display = 'none';
+
+    const autoBackup = document.getElementById('chkAutoBackupClear').checked;
+    const pWrap = document.getElementById('progressWrap');
+    const pBar = document.getElementById('progressBar');
+    pWrap.style.display = 'block';
+    pBar.classList.add('danger-progress');
+
+    const targetItems = testFirstOnly ? trxData.items.slice(0, 1) : trxData.items;
+    clearItemStatuses = new Array(trxData.items.length);
+    const backedUpDeletedRows = [];
+
+    const startedAt = Date.now();
+    let totalDeletedLines = 0;
+    let emptyItemsCount = 0;
+    let failedItemsCount = 0;
+
+    try {
+      for (let i = 0; i < targetItems.length; i++) {
+        if (stopRequested) break;
+        const item = targetItems[i];
+
+        try {
+          const res = await sendToBridge({
+            action: 'CLEAR_ITEM_COST_CENTERS',
+            org: trxData.org || '421',
+            masterPk: trxData.masterPk,
+            detailPk: item.detailPk
+          });
+
+          const r = res.result;
+          if (Array.isArray(r.backedUpRows) && r.backedUpRows.length > 0) {
+            r.backedUpRows.forEach(row => {
+              backedUpDeletedRows.push({
+                Detail_PK: Number(item.detailPk),
+                Serial: Number(item.serial),
+                Item_Code: item.itemCode,
+                Item_Name: item.itemName,
+                Budu_Row_PK: Number(row.pk),
+                Dimension: row.parentText || row.parentId,
+                Cost_Center_ID: row.ccId,
+                Cost_Center_Name: row.ccText,
+                Cost_Center_Code: row.ccCode,
+                Value: Number(row.value)
+              });
+            });
+          }
+
+          if (r.ok) {
+            totalDeletedLines += r.deletedCount;
+            if (r.deletedCount === 0) {
+              emptyItemsCount++;
+              clearItemStatuses[i] = { type: 'SKIP', msg: r.msg };
+            } else {
+              clearItemStatuses[i] = { type: 'OK', msg: r.msg };
+            }
+          } else {
+            totalDeletedLines += r.deletedCount;
+            failedItemsCount++;
+            clearItemStatuses[i] = { type: 'ERR', msg: r.msg };
+          }
+        } catch (err) {
+          failedItemsCount++;
+          clearItemStatuses[i] = { type: 'ERR', msg: String(err) };
+        }
+
+        const elapsedSec = Math.max(0.1, (Date.now() - startedAt) / 1000);
+        const pct = Math.round(((i + 1) / targetItems.length) * 100);
+        pBar.style.width = pct + '%';
+        pBar.textContent = `${pct}% (${i + 1} / ${targetItems.length} صنف) — تم مسح ${totalDeletedLines} سطر`;
+        document.getElementById('stElapsed').textContent = elapsedSec.toFixed(1) + ' ثانية';
+        renderBaseItems(trxData.items, clearItemStatuses);
+      }
+
+      const totalSec = ((Date.now() - startedAt) / 1000).toFixed(1);
+      document.getElementById('stElapsed').textContent = totalSec + ' ثانية';
+
+      // تصفير نتائج التوزيع السابقة لأن الإذن تم تفريغه
+      executionResults = new Array(validatedRows.length);
+
+      if (autoBackup && backedUpDeletedRows.length > 0) {
+        downloadBackupExcel(backedUpDeletedRows, 'Deleted_Backup_Trx');
+      }
+
+      if (!testFirstOnly) {
+        saveAuditEntry({
+          date: new Date().toLocaleString('ar-EG'),
+          opType: 'تفريغ',
+          user: currentUser.name || 'مستخدم إمبراطور',
+          refNo: refLabel,
+          warehouse: trxData.warehouse,
+          total: targetItems.length,
+          success: totalDeletedLines,
+          skipped: emptyItemsCount,
+          failed: failedItemsCount,
+          duration: totalSec + ' ث'
+        });
+      }
+
+      if (stopRequested) {
+        document.getElementById('tableHint').textContent = `تم إيقاف التفريغ يدوياً بعد ${totalSec} ثانية (تم مسح ${totalDeletedLines} سطر، أصناف فارغة ${emptyItemsCount}، أخطاء ${failedItemsCount}).`;
+      } else if (testFirstOnly) {
+        document.getElementById('tableHint').textContent = `اكتملت تجربة تفريغ الصنف الأول في ${totalSec} ثانية (تم مسح ${totalDeletedLines} سطر، أخطاء ${failedItemsCount}). راجعه في البودو ثم اضغط تفريغ كل أصناف الإذن.`;
+      } else {
+        document.getElementById('tableHint').textContent = `اكتمل تفريغ الإذن بالكامل في ${totalSec} ثانية: تم مسح ${totalDeletedLines} سطر، أصناف فارغة ${emptyItemsCount}، أخطاء ${failedItemsCount}.`;
+      }
+    } finally {
+      isRunning = false;
+      pBar.classList.remove('danger-progress');
+      setBusyUiState(false);
+    }
   }
 
   function handleExcelUpload(e) {
@@ -696,7 +1011,6 @@
       }
     });
 
-    // تدقيق التوازن المحاسبي المجمّع لكل صنف عبر كافة سطوره
     const byPk = new Map();
     expandedLines.forEach(line => {
       if (!byPk.has(line.detailPk)) byPk.set(line.detailPk, []);
@@ -742,9 +1056,9 @@
       `;
     }).join('');
 
+    setBusyUiState(false);
+
     const canRun = expandedLines.length > 0 && hardErrorCount === 0;
-    document.getElementById('btnExecute').disabled = !canRun;
-    document.getElementById('btnTestOne').disabled = !canRun;
     document.getElementById('tableHint').textContent = canRun
       ? (warningCount > 0
           ? `جاهز للتنفيذ (${expandedLines.length} سطر) مع ${warningCount} تنبيه فروقات. يُنصح بالبدء بزر تجربة أول صنف.`
@@ -771,6 +1085,8 @@
     stopRequested = true;
     document.getElementById('btnStop').disabled = true;
     document.getElementById('btnStop').textContent = 'جاري الإيقاف...';
+    document.getElementById('btnStopClear').disabled = true;
+    document.getElementById('btnStopClear').textContent = 'جاري الإيقاف...';
   }
 
   async function executeDistribution(testFirstOnly) {
@@ -778,21 +1094,14 @@
 
     isRunning = true;
     stopRequested = false;
-
-    const btnExec = document.getElementById('btnExecute');
-    const btnTest = document.getElementById('btnTestOne');
-    const btnStop = document.getElementById('btnStop');
-    btnExec.disabled = true;
-    btnTest.disabled = true;
-    btnStop.style.display = 'inline-flex';
-    btnStop.disabled = false;
-    btnStop.textContent = 'إيقاف فوري';
+    setBusyUiState(true, 'dist');
     document.getElementById('btnExportErrors').style.display = 'none';
 
     const skipDuplicates = document.getElementById('chkSkipDup').checked;
     const pWrap = document.getElementById('progressWrap');
     const pBar = document.getElementById('progressBar');
     pWrap.style.display = 'block';
+    pBar.classList.remove('danger-progress');
 
     const allGroups = groupRowsByDetailPk(validatedRows);
     const targetGroups = testFirstOnly ? allGroups.slice(0, 1) : allGroups;
@@ -804,95 +1113,95 @@
     let skippedCount = 0;
     let failCount = 0;
 
-    for (let g = 0; g < targetGroups.length; g++) {
-      if (stopRequested) break;
+    try {
+      for (let g = 0; g < targetGroups.length; g++) {
+        if (stopRequested) break;
 
-      const group = targetGroups[g];
-      // استكمال ذكي: تخطي السطور التي تم حفظها بالفعل في نفس الجلسة
-      const pendingEntries = group.entries.filter(e => {
-        const prev = executionResults[e.flatIndex];
-        return !prev || prev.status === 'ERR';
-      });
-
-      if (pendingEntries.length === 0) {
-        processedLines += group.entries.length;
-        continue;
-      }
-
-      try {
-        const res = await sendToBridge({
-          action: 'RUN_TURBO_ITEM',
-          org: trxData.org || '421',
-          masterPk: trxData.masterPk,
-          detailPk: group.detailPk,
-          rows: pendingEntries.map(e => e.row),
-          skipDuplicates
+        const group = targetGroups[g];
+        const pendingEntries = group.entries.filter(e => {
+          const prev = executionResults[e.flatIndex];
+          return !prev || prev.status === 'ERR';
         });
 
-        const lineStatuses = res.lineStatuses || [];
-        pendingEntries.forEach((entry, localIdx) => {
-          const st = lineStatuses[localIdx] || { ok: false, msg: 'لم ترد حالة للسطر' };
-          if (st.ok && st.skipped) {
-            skippedCount++;
-            executionResults[entry.flatIndex] = { ...entry.row, status: 'SKIP', msg: st.msg };
-          } else if (st.ok) {
-            successCount++;
-            executionResults[entry.flatIndex] = { ...entry.row, status: 'OK', msg: st.msg };
-          } else {
+        if (pendingEntries.length === 0) {
+          processedLines += group.entries.length;
+          continue;
+        }
+
+        try {
+          const res = await sendToBridge({
+            action: 'RUN_TURBO_ITEM',
+            org: trxData.org || '421',
+            masterPk: trxData.masterPk,
+            detailPk: group.detailPk,
+            rows: pendingEntries.map(e => e.row),
+            skipDuplicates
+          });
+
+          const lineStatuses = res.lineStatuses || [];
+          pendingEntries.forEach((entry, localIdx) => {
+            const st = lineStatuses[localIdx] || { ok: false, msg: 'لم ترد حالة للسطر' };
+            if (st.ok && st.skipped) {
+              skippedCount++;
+              executionResults[entry.flatIndex] = { ...entry.row, status: 'SKIP', msg: st.msg };
+            } else if (st.ok) {
+              successCount++;
+              executionResults[entry.flatIndex] = { ...entry.row, status: 'OK', msg: st.msg };
+            } else {
+              failCount++;
+              executionResults[entry.flatIndex] = { ...entry.row, status: 'ERR', msg: st.msg };
+            }
+          });
+        } catch (err) {
+          pendingEntries.forEach(entry => {
             failCount++;
-            executionResults[entry.flatIndex] = { ...entry.row, status: 'ERR', msg: st.msg };
-          }
-        });
-      } catch (err) {
-        pendingEntries.forEach(entry => {
-          failCount++;
-          executionResults[entry.flatIndex] = { ...entry.row, status: 'ERR', msg: String(err) };
+            executionResults[entry.flatIndex] = { ...entry.row, status: 'ERR', msg: String(err) };
+          });
+        }
+
+        processedLines += pendingEntries.length;
+        const elapsedSec = Math.max(0.1, (Date.now() - startedAt) / 1000);
+        const pct = Math.min(100, Math.round((processedLines / totalTargetLines) * 100));
+        pBar.style.width = pct + '%';
+        pBar.textContent = `${pct}% (${processedLines} / ${totalTargetLines}) — ${(processedLines / elapsedSec).toFixed(1)} سطر/ث`;
+        document.getElementById('stElapsed').textContent = elapsedSec.toFixed(1) + ' ثانية';
+        renderExecutionStatus();
+      }
+
+      const totalSec = ((Date.now() - startedAt) / 1000).toFixed(1);
+      document.getElementById('stElapsed').textContent = totalSec + ' ثانية';
+
+      if (!testFirstOnly) {
+        saveAuditEntry({
+          date: new Date().toLocaleString('ar-EG'),
+          opType: 'توزيع',
+          user: currentUser.name || 'مستخدم إمبراطور',
+          refNo: trxData.refNo || trxData.masterPk,
+          warehouse: trxData.warehouse,
+          total: totalTargetLines,
+          success: successCount,
+          skipped: skippedCount,
+          failed: failCount,
+          duration: totalSec + ' ث'
         });
       }
 
-      processedLines += pendingEntries.length;
-      const elapsedSec = Math.max(0.1, (Date.now() - startedAt) / 1000);
-      const pct = Math.min(100, Math.round((processedLines / totalTargetLines) * 100));
-      pBar.style.width = pct + '%';
-      pBar.textContent = `${pct}% (${processedLines} / ${totalTargetLines}) — ${(processedLines / elapsedSec).toFixed(1)} سطر/ث`;
-      document.getElementById('stElapsed').textContent = elapsedSec.toFixed(1) + ' ثانية';
-      renderExecutionStatus();
+      const anyFailed = executionResults.some(r => r && r.status === 'ERR');
+      if (anyFailed) {
+        document.getElementById('btnExportErrors').style.display = 'inline-flex';
+      }
+
+      if (stopRequested) {
+        document.getElementById('tableHint').textContent = `تم إيقاف التنفيذ يدوياً بعد ${totalSec} ثانية (نجح ${successCount}، تخطي ${skippedCount}، فشل ${failCount}). يمكنك استكمال الباقي في أي وقت.`;
+      } else if (testFirstOnly) {
+        document.getElementById('tableHint').textContent = `اكتملت تجربة الصنف الأول في ${totalSec} ثانية (نجح ${successCount}، تخطي ${skippedCount}، فشل ${failCount}). راجعه في البودو ثم اضغط بدء التنفيذ الكامل.`;
+      } else {
+        document.getElementById('tableHint').textContent = `اكتمل التنفيذ السريع في ${totalSec} ثانية: نجح ${successCount}، تم تخطي ${skippedCount} مكرر، وفشل ${failCount}.`;
+      }
+    } finally {
+      isRunning = false;
+      setBusyUiState(false);
     }
-
-    const totalSec = ((Date.now() - startedAt) / 1000).toFixed(1);
-    document.getElementById('stElapsed').textContent = totalSec + ' ثانية';
-
-    if (!testFirstOnly) {
-      saveAuditEntry({
-        date: new Date().toLocaleString('ar-EG'),
-        user: currentUser.name || 'مستخدم إمبراطور',
-        refNo: trxData.refNo || trxData.masterPk,
-        warehouse: trxData.warehouse,
-        total: totalTargetLines,
-        success: successCount,
-        skipped: skippedCount,
-        failed: failCount,
-        duration: totalSec + ' ث'
-      });
-    }
-
-    const anyFailed = executionResults.some(r => r && r.status === 'ERR');
-    if (anyFailed) {
-      document.getElementById('btnExportErrors').style.display = 'inline-flex';
-    }
-
-    if (stopRequested) {
-      document.getElementById('tableHint').textContent = `تم إيقاف التنفيذ يدوياً بعد ${totalSec} ثانية (نجح ${successCount}، تخطي ${skippedCount}، فشل ${failCount}). يمكنك استكمال الباقي في أي وقت.`;
-    } else if (testFirstOnly) {
-      document.getElementById('tableHint').textContent = `اكتملت تجربة الصنف الأول في ${totalSec} ثانية (نجح ${successCount}، تخطي ${skippedCount}، فشل ${failCount}). راجعه في البودو ثم اضغط بدء التنفيذ الكامل.`;
-    } else {
-      document.getElementById('tableHint').textContent = `اكتمل التنفيذ السريع في ${totalSec} ثانية: نجح ${successCount}، تم تخطي ${skippedCount} مكرر، وفشل ${failCount}.`;
-    }
-
-    isRunning = false;
-    btnStop.style.display = 'none';
-    btnExec.disabled = false;
-    btnTest.disabled = false;
   }
 
   function renderExecutionStatus() {
@@ -951,19 +1260,25 @@
 
   function renderAuditLog() {
     const logs = JSON.parse(localStorage.getItem('emperor_cc_v2_audit') || '[]');
-    document.getElementById('auditBody').innerHTML = logs.map(l => `
-      <tr>
-        <td>${l.date}</td>
-        <td>${l.user}</td>
-        <td>${l.refNo}</td>
-        <td>${l.warehouse || '-'}</td>
-        <td>${l.total}</td>
-        <td><span class="badge-ok">${l.success}</span></td>
-        <td><span class="badge-skip">${l.skipped || 0}</span></td>
-        <td>${l.failed > 0 ? `<span class="badge-err">${l.failed}</span>` : '0'}</td>
-        <td>${l.duration || '-'}</td>
-      </tr>
-    `).join('');
+    document.getElementById('auditBody').innerHTML = logs.map(l => {
+      const opBadge = l.opType === 'تفريغ'
+        ? '<span class="badge-err">تفريغ</span>'
+        : '<span class="badge-ok">توزيع</span>';
+      return `
+        <tr>
+          <td>${l.date}</td>
+          <td>${opBadge}</td>
+          <td>${l.user}</td>
+          <td>${l.refNo}</td>
+          <td>${l.warehouse || '-'}</td>
+          <td>${l.total}</td>
+          <td><span class="badge-ok">${l.success}</span></td>
+          <td><span class="badge-skip">${l.skipped || 0}</span></td>
+          <td>${l.failed > 0 ? `<span class="badge-err">${l.failed}</span>` : '0'}</td>
+          <td>${l.duration || '-'}</td>
+        </tr>
+      `;
+    }).join('');
   }
 
   function switchTab(tabId, btn) {
