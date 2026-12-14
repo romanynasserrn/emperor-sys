@@ -175,14 +175,21 @@
       position: fixed; inset: 0; background: #0f172a; z-index: 9999;
       display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; padding: 20px;
     }
+    .lock-actions { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; margin-top: 10px; }
   </style>
 </head>
 <body>
 
 <div id="lockScreen" style="display:none;">
-  <h2 style="color:var(--danger);">وصول غير مصرح به</h2>
-  <p style="color:var(--text-muted); max-width:420px;">هذه الأداة حصرية لمستخدمي منظومة إمبراطور المصرح لهم من الإدارة المالية. يرجى تسجيل الدخول أولاً من البوابة الرئيسية.</p>
-  <button class="btn btn-gold" style="width:auto; padding:10px 28px;" onclick="window.location.href='index.html'">العودة لبوابة إمبراطور</button>
+  <h2 style="color:var(--danger); margin-bottom:8px;">يرجى تسجيل الدخول أولاً</h2>
+  <p id="lockReason" style="color:var(--text-muted); max-width:440px; line-height:1.7;">
+    هذه الأداة حصرية لمستخدمي منظومة إمبراطور المصرح لهم من الإدارة المالية. سجل الدخول من البوابة الرئيسية ثم افتح هذه الصفحة.
+  </p>
+  <div class="lock-actions">
+    <button class="btn btn-gold" style="width:auto; padding:10px 28px;" onclick="window.location.href='index.html'">الانتقال لبوابة إمبراطور</button>
+    <button class="btn btn-outline" style="width:auto; padding:10px 22px;" onclick="enforceEmperorAuth()">إعادة التحقق من الجلسة</button>
+  </div>
+  <div id="storageDebug" style="margin-top:18px; font-size:12px; color:#64748b; direction:ltr;"></div>
 </div>
 
 <header>
@@ -291,7 +298,7 @@
 
 <script>
   const DEFAULT_EXTENSION_ID = 'oogkeiomcmdjhgoileppmphpedllicij';
-  const ALLOWED_ROLES = ['super_admin', 'admin', 'finance', 'accountant', 'warehouse_manager'];
+  const BLOCKED_ROLES = ['storekeeper', 'assistant_storekeeper', 'أمين مخزن', 'مساعد أمين مخزن'];
   const GAS_AUDIT_URL = '';
 
   let currentUser = null;
@@ -306,28 +313,80 @@
     pingBridge();
   });
 
-  function enforceEmperorAuth() {
-    try {
-      const raw = localStorage.getItem('emperor_user') || sessionStorage.getItem('emperor_user');
-      if (!raw) {
-        if (location.protocol === 'file:' || location.hostname === 'localhost') {
-          currentUser = { name: 'روماني ناصر (وضع المطور)', role: 'super_admin' };
-        } else {
-          document.getElementById('lockScreen').style.display = 'flex';
-          return;
-        }
-      } else {
-        currentUser = JSON.parse(raw);
-        if (currentUser.role && !ALLOWED_ROLES.includes(currentUser.role)) {
-          document.getElementById('lockScreen').style.display = 'flex';
-          return;
+  function detectEmperorSession() {
+    // 1. فحص معاملات الرابط إن وجدت
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('user') || params.get('username')) {
+      return {
+        name: params.get('name') || params.get('username') || params.get('user'),
+        role: params.get('role') || 'authorized'
+      };
+    }
+
+    // 2. فحص جميع المفاتيح في ذاكرة المتصفح لاكتشاف جلسة إمبراطور تلقائياً
+    const storages = [localStorage, sessionStorage];
+    const ignoredKeys = ['emperor_bridge_id', 'emperor_cc_audit'];
+
+    for (const store of storages) {
+      for (let i = 0; i < store.length; i++) {
+        const key = store.key(i);
+        if (!key || ignoredKeys.includes(key)) continue;
+        const val = store.getItem(key);
+        if (!val) continue;
+
+        try {
+          const parsed = JSON.parse(val);
+          if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+            const detectedName = parsed.fullName || parsed.name || parsed.username || parsed.user || parsed.email || parsed.userName;
+            const detectedRole = parsed.role || parsed.userRole || parsed.type || parsed.jobTitle || '';
+            if (detectedName || detectedRole) {
+              return {
+                name: detectedName || 'مستخدم إمبراطور',
+                role: String(detectedRole).trim()
+              };
+            }
+          }
+        } catch (e) {
+          // تجاهل القيم النصية غير المنظمة في هذه المرحلة
         }
       }
-      document.getElementById('userPill').textContent = 'المستخدم: ' + (currentUser.name || currentUser.username || 'معتمد');
-      document.getElementById('userPill').classList.add('ok');
-    } catch (e) {
-      document.getElementById('lockScreen').style.display = 'flex';
+
+      // 3. فحص المفاتيح النصية المنفصلة (مثل username + role)
+      const plainUser = store.getItem('username') || store.getItem('userName') || store.getItem('user_name') || store.getItem('emp_user') || store.getItem('loggedUser');
+      const plainRole = store.getItem('role') || store.getItem('userRole') || store.getItem('user_role') || '';
+      if (plainUser) {
+        return { name: plainUser, role: plainRole };
+      }
     }
+
+    return null;
+  }
+
+  function enforceEmperorAuth() {
+    const lockScreen = document.getElementById('lockScreen');
+    const sessionUser = detectEmperorSession();
+
+    if (!sessionUser) {
+      const keys = Object.keys(localStorage).concat(Object.keys(sessionStorage))
+        .filter(k => k !== 'emperor_bridge_id' && k !== 'emperor_cc_audit');
+      document.getElementById('storageDebug').textContent = keys.length
+        ? 'Detected keys: ' + keys.join(', ')
+        : 'No active session found in browser storage.';
+      lockScreen.style.display = 'flex';
+      return;
+    }
+
+    const roleLower = String(sessionUser.role || '').toLowerCase().trim();
+    if (roleLower && BLOCKED_ROLES.includes(roleLower)) {
+      document.getElementById('lockReason').textContent = 'حسابك الحالي لا يملك صلاحية الإدارة المالية لتوزيع مراكز التكلفة.';
+      lockScreen.style.display = 'flex';
+      return;
+    }
+
+    currentUser = sessionUser;
+    lockScreen.style.display = 'none';
+    document.getElementById('userPill').textContent = 'المستخدم: ' + currentUser.name;
+    document.getElementById('userPill').classList.add('ok');
   }
 
   function handleBridgePillClick() {
@@ -595,7 +654,7 @@
 
     saveAuditEntry({
       date: new Date().toLocaleString('ar-EG'),
-      user: currentUser.name || currentUser.username || 'مستخدم إمبراطور',
+      user: currentUser.name || 'مستخدم إمبراطور',
       masterPk: trxData.masterPk,
       refNo: trxData.refNo,
       warehouse: trxData.warehouse,
