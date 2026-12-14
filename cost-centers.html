@@ -55,6 +55,7 @@
       border: 1px solid var(--border);
       background: var(--bg-input);
     }
+    .pill.clickable { cursor: pointer; }
     .pill.ok { border-color: var(--success); color: var(--success); }
     .pill.err { border-color: var(--danger); color: var(--danger); }
     .container { max-width: 1350px; margin: 24px auto; padding: 0 20px; }
@@ -191,8 +192,7 @@
   </div>
   <div class="status-bar">
     <span id="userPill" class="pill">المستخدم: جاري التحقق...</span>
-    <span id="bridgePill" class="pill err">جسر البودو: غير متصل</span>
-    <input type="text" id="extIdInput" class="input-box" style="width:230px; margin:0;" placeholder="معرّف الإضافة Extension ID" onchange="saveExtId()" />
+    <span id="bridgePill" class="pill err clickable" title="اضغط لتحديث الاتصال أو تغيير معرّف الجسر على جهاز آخر" onclick="handleBridgePillClick()">جسر البودو: جاري الفحص...</span>
   </div>
 </header>
 
@@ -207,7 +207,7 @@
     <div class="card">
       <h3>2. تصدير شيت التوزيع</h3>
       <p>تصدير الأصناف في ملف إكسيل منسق. لتقسيم صنف على أكثر من مركز، كرر سطره بنفس الرقم المرجعي.</p>
-      <button id="btnExport" class="btn btn-outline" disabled onclick="exportTemplate()">تحميل شيت الإكسيل (Excel)</button>
+      <button id="btnExport" class="btn btn-outline" disabled onclick="exportTemplate()">تحميل شيت الإكسيل</button>
     </div>
 
     <div class="card">
@@ -224,8 +224,8 @@
   </div>
 
   <div id="trxBox" class="trx-summary" style="display:none;">
-    <div class="stat-item"><span>رقم الإذن (Master PK)</span><strong id="stMasterPk">-</strong></div>
-    <div class="stat-item"><span>رقم المرجع (Ref No)</span><strong id="stRefNo">-</strong></div>
+    <div class="stat-item"><span>رقم الإذن البرمجي</span><strong id="stMasterPk">-</strong></div>
+    <div class="stat-item"><span>رقم المرجع</span><strong id="stRefNo">-</strong></div>
     <div class="stat-item"><span>المخزن / المشروع</span><strong id="stWarehouse">-</strong></div>
     <div class="stat-item"><span>عدد الأصناف المسحوبة</span><strong id="stItemsCount">0</strong></div>
     <div class="stat-item"><span>إجمالي تكلفة الإذن</span><strong id="stTotalCost">0.00</strong></div>
@@ -239,7 +239,7 @@
   <div class="card">
     <div class="tabs">
       <button class="tab-btn active" onclick="switchTab('itemsTab', this)">بيانات الإذن والتوزيع</button>
-      <button class="tab-btn" onclick="switchTab('auditTab', this)">سجل المراجعة (Audit Log)</button>
+      <button class="tab-btn" onclick="switchTab('auditTab', this)">سجل المراجعة</button>
     </div>
 
     <div id="itemsTab">
@@ -252,13 +252,13 @@
           <thead>
             <tr>
               <th>#</th>
-              <th>Detail PK</th>
+              <th>الرقم البرمجي للسطر</th>
               <th>كود الصنف</th>
               <th>اسم الصنف</th>
               <th>الكمية</th>
               <th>إجمالي التكلفة</th>
-              <th>البُعد (Dimension)</th>
-              <th>مركز التكلفة (Cost Center)</th>
+              <th>البُعد المحاسبي</th>
+              <th>مركز التكلفة</th>
               <th>القيمة الموزعة</th>
               <th>الحالة</th>
             </tr>
@@ -290,27 +290,26 @@
 </div>
 
 <script>
+  const DEFAULT_EXTENSION_ID = 'oogkeiomcmdjhgoileppmphpedllicij';
   const ALLOWED_ROLES = ['super_admin', 'admin', 'finance', 'accountant', 'warehouse_manager'];
-  const GAS_AUDIT_URL = ''; // ضع رابط Google Apps Script هنا إذا أردت حفظ السجل سحابياً أيضاً
+  const GAS_AUDIT_URL = '';
 
   let currentUser = null;
-  let extensionId = localStorage.getItem('emperor_bridge_id') || '';
+  let extensionId = localStorage.getItem('emperor_bridge_id') || DEFAULT_EXTENSION_ID;
   let trxData = null;
   let validatedRows = [];
   let executionResults = [];
 
   window.addEventListener('DOMContentLoaded', () => {
     enforceEmperorAuth();
-    document.getElementById('extIdInput').value = extensionId;
     renderAuditLog();
-    if (extensionId) pingBridge();
+    pingBridge();
   });
 
   function enforceEmperorAuth() {
     try {
       const raw = localStorage.getItem('emperor_user') || sessionStorage.getItem('emperor_user');
       if (!raw) {
-        // للاختبار المحلي المباشر فقط يمكن تفعيل جلسة مؤقتة، وفي الإنتاج يتم القفل
         if (location.protocol === 'file:' || location.hostname === 'localhost') {
           currentUser = { name: 'روماني ناصر (وضع المطور)', role: 'super_admin' };
         } else {
@@ -331,17 +330,19 @@
     }
   }
 
-  function saveExtId() {
-    extensionId = document.getElementById('extIdInput').value.trim();
-    localStorage.setItem('emperor_bridge_id', extensionId);
+  function handleBridgePillClick() {
+    const customId = prompt('معرّف جسر إمبراطور الحالي:\nاتركه كما هو للتحديث أو أدخل المعرّف الجديد إذا كنت تعمل على جهاز آخر:', extensionId);
+    if (customId && customId.trim()) {
+      extensionId = customId.trim();
+      localStorage.setItem('emperor_bridge_id', extensionId);
+    }
     pingBridge();
   }
 
   function sendToBridge(payload) {
     return new Promise((resolve, reject) => {
-      if (!extensionId) return reject('يرجى إدخال معرّف الإضافة Extension ID أولاً.');
       if (!window.chrome || !chrome.runtime || !chrome.runtime.sendMessage) {
-        return reject('يرجى فتح الصفحة من متصفح Google Chrome.');
+        return reject('يرجى فتح الصفحة من متصفح جوجل كروم.');
       }
       chrome.runtime.sendMessage(extensionId, { ...payload, emperorUser: currentUser }, (res) => {
         if (chrome.runtime.lastError) {
@@ -360,10 +361,10 @@
     try {
       const res = await sendToBridge({ action: 'PING' });
       pill.textContent = res.buduOpen ? 'جسر البودو: متصل وجاهز' : 'الجسر متصل (افتح الإذن بالبودو)';
-      pill.className = res.buduOpen ? 'pill ok' : 'pill';
+      pill.className = res.buduOpen ? 'pill ok clickable' : 'pill clickable';
     } catch (err) {
-      pill.textContent = 'جسر البودو: غير متصل';
-      pill.className = 'pill err';
+      pill.textContent = 'جسر البودو: غير متصل (اضغط للفحص)';
+      pill.className = 'pill err clickable';
     }
   }
 
@@ -441,10 +442,10 @@
 
     const guide = [
       { البند: 'Detail_PK', الشرح: 'رقم السطر البرمجي في البودو - لا تقم بتعديله نهائياً' },
-      { البند: 'Dimension', الشرح: 'اكتب اسم البُعد المحاسبي أو رقمه كما يظهر في البودو (مثال: Karma Kay Project)' },
+      { البند: 'Dimension', الشرح: 'اكتب اسم البُعد المحاسبي أو رقمه كما يظهر في البودو' },
       { البند: 'Cost_Center', الشرح: 'اكتب كود مركز التكلفة أو اسمه كما يظهر في قائمة البودو' },
-      { البند: 'Value', الشرح: 'القيمة المالية الموزعة لهذا السطر. يجب أن يساوي مجموع القيم لكل صنف إجمالي تكلفته Total_Cost' },
-      { البند: 'تقسيم الصنف', الشرح: 'لتوزيع صنف واحد على أكثر من مركز تكلفة، انسخ صف الصنف بالكامل بنفس Detail_PK وضع مركز التكلفة والقيمة لكل جزء' }
+      { البند: 'Value', الشرح: 'القيمة المالية الموزعة لهذا السطر. يجب أن يساوي مجموع القيم لكل صنف إجمالي تكلفته' },
+      { البند: 'تقسيم الصنف', الشرح: 'لتوزيع صنف واحد على أكثر من مركز تكلفة، انسخ صف الصنف بالكامل بنفس الرقم البرمجي وضع مركز التكلفة والقيمة لكل جزء' }
     ];
     const wsGuide = XLSX.utils.json_to_sheet(guide);
     wsGuide['!cols'] = [{ wch: 18 }, { wch: 85 }];
@@ -464,12 +465,13 @@
 
     const reader = new FileReader();
     reader.onload = (evt) => {
-      const wb = XLSX.read(evt.target.result, { type: 'binary' });
+      const data = new Uint8Array(evt.target.result);
+      const wb = XLSX.read(data, { type: 'array' });
       const sheet = wb.Sheets[wb.SheetNames[0]];
       const rawRows = XLSX.utils.sheet_to_json(sheet, { defval: '' });
       auditUploadedSheet(rawRows);
     };
-    reader.readAsBinaryString(file);
+    reader.readAsArrayBuffer(file);
   }
 
   function auditUploadedSheet(rawRows) {
@@ -483,12 +485,13 @@
       const pk = String(r.Detail_PK || '').trim();
       const dim = String(r.Dimension || '').trim();
       const cc = String(r.Cost_Center || '').trim();
-      const val = parseFloat(r.Value);
+      const rawVal = String(r.Value ?? '').replace(/,/g, '').trim();
+      const val = parseFloat(rawVal);
       const baseItem = itemMap.get(pk);
 
       let errors = [];
-      if (!baseItem) errors.push('Detail_PK غير موجود بالإذن');
-      if (!dim) errors.push('البُعد فارغ');
+      if (!baseItem) errors.push('رقم السطر البرمجي غير موجود بالإذن');
+      if (!dim) errors.push('البُعد المحاسبي فارغ');
       if (!cc) errors.push('مركز التكلفة فارغ');
       if (isNaN(val) || val < 0) errors.push('قيمة غير صحيحة');
 
@@ -512,7 +515,6 @@
       };
     });
 
-    // التحقق من تطابق مجموع التوزيع لكل صنف مع إجمالي تكلفته
     processed.forEach(row => {
       if (row.totalCost > 0 && itemMap.has(row.detailPk)) {
         const distributed = sumByPk.get(row.detailPk) || 0;
