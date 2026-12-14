@@ -58,7 +58,7 @@
     .pill.clickable { cursor: pointer; }
     .pill.ok { border-color: var(--success); color: var(--success); }
     .pill.err { border-color: var(--danger); color: var(--danger); }
-    .container { max-width: 1350px; margin: 24px auto; padding: 0 20px; }
+    .container { max-width: 1450px; margin: 24px auto; padding: 0 20px; }
     .grid-steps {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
@@ -154,12 +154,13 @@
       padding: 9px 10px;
       text-align: right;
     }
-    th { background: #0b1220; color: var(--gold); position: sticky; top: 0; }
+    th { background: #0b1220; color: var(--gold); position: sticky; top: 0; z-index: 2; }
     tr:nth-child(even) { background: rgba(255,255,255,0.02); }
-    .table-scroll { max-height: 430px; overflow: auto; border-radius: 8px; border: 1px solid var(--border); }
-    .badge-ok { background: rgba(16,185,129,0.18); color: var(--success); padding: 3px 8px; border-radius: 6px; font-weight: 700; }
-    .badge-err { background: rgba(239,68,68,0.18); color: var(--danger); padding: 3px 8px; border-radius: 6px; font-weight: 700; }
-    .badge-warn { background: rgba(245,158,11,0.18); color: var(--gold); padding: 3px 8px; border-radius: 6px; font-weight: 700; }
+    .table-scroll { max-height: 460px; overflow: auto; border-radius: 8px; border: 1px solid var(--border); }
+    .badge-ok { background: rgba(16,185,129,0.18); color: var(--success); padding: 3px 8px; border-radius: 6px; font-weight: 700; display: inline-block; }
+    .badge-err { background: rgba(239,68,68,0.18); color: var(--danger); padding: 3px 8px; border-radius: 6px; font-weight: 700; display: inline-block; }
+    .badge-warn { background: rgba(245,158,11,0.18); color: var(--gold); padding: 3px 8px; border-radius: 6px; font-weight: 700; display: inline-block; }
+    .badge-line { background: rgba(59,130,246,0.2); color: #93c5fd; padding: 2px 7px; border-radius: 5px; font-size: 11px; font-weight: 700; }
     .tabs { display: flex; gap: 10px; margin-bottom: 14px; }
     .tab-btn {
       padding: 8px 18px;
@@ -207,25 +208,25 @@
   <div class="grid-steps">
     <div class="card">
       <h3>1. ربط وسحب الإذن من البودو</h3>
-      <p>افتح إذن الصرف في تبويب البودو ثم اضغط لسحب جميع الأصناف وتكاليفها تلقائياً.</p>
+      <p>افتح إذن الصرف في تبويب البودو ثم اضغط لسحب جميع الأصناف ومراكز التكلفة المسجلة من المخازن.</p>
       <button id="btnPull" class="btn btn-info" onclick="pullFromBudu()">سحب سطور الإذن المفتوح</button>
     </div>
 
     <div class="card">
       <h3>2. تصدير شيت التوزيع</h3>
-      <p>تصدير الأصناف في ملف إكسيل منسق. لتقسيم صنف على أكثر من مركز، كرر سطره بنفس الرقم المرجعي.</p>
+      <p>تصدير شيت إكسيل يضم مركز تكلفة المخازن للفلترة، ومكاناً مخصصاً لسطرين توزيع لكل صنف.</p>
       <button id="btnExport" class="btn btn-outline" disabled onclick="exportTemplate()">تحميل شيت الإكسيل</button>
     </div>
 
     <div class="card">
       <h3>3. رفع الشيت والتدقيق المحاسبي</h3>
-      <p>ارفع ملف الإكسيل بعد تعبئة البُعد ومركز التكلفة والقيمة لمطابقة التوازن المحاسبي قبل التنفيذ.</p>
+      <p>ارفع ملف الإكسيل بعد تعبئة بيانات السطر الأول والثاني لمراجعة البيانات قبل الإرسال للبودو.</p>
       <input type="file" id="excelFile" class="input-box" accept=".xlsx,.xls" onchange="handleExcelUpload(event)" />
     </div>
 
     <div class="card">
       <h3>4. التنفيذ التلقائي على البودو</h3>
-      <p>إرسال التوزيعات المعتمدة مباشرة إلى البودو وتسجيل العملية في سجل المراجعة.</p>
+      <p>إرسال السطور المعتمدة مباشرة إلى البودو وتسجيل العملية في سجل المراجعة.</p>
       <button id="btnExecute" class="btn btn-success" disabled onclick="executeDistribution()">بدء التوزيع على البودو</button>
     </div>
   </div>
@@ -235,8 +236,8 @@
     <div class="stat-item"><span>رقم المرجع</span><strong id="stRefNo">-</strong></div>
     <div class="stat-item"><span>المخزن / المشروع</span><strong id="stWarehouse">-</strong></div>
     <div class="stat-item"><span>عدد الأصناف المسحوبة</span><strong id="stItemsCount">0</strong></div>
+    <div class="stat-item"><span>إجمالي سطور التوزيع</span><strong id="stDistLinesCount">0</strong></div>
     <div class="stat-item"><span>إجمالي تكلفة الإذن</span><strong id="stTotalCost">0.00</strong></div>
-    <div class="stat-item"><span>إجمالي القيم بالشيت</span><strong id="stSheetTotal">0.00</strong></div>
   </div>
 
   <div id="progressWrap" class="progress-wrap">
@@ -259,11 +260,11 @@
           <thead>
             <tr>
               <th>#</th>
-              <th>الرقم البرمجي للسطر</th>
+              <th>السطر</th>
               <th>كود الصنف</th>
               <th>اسم الصنف</th>
-              <th>الكمية</th>
-              <th>إجمالي التكلفة</th>
+              <th>كوست سنتر المخازن</th>
+              <th>تكلفة الصنف</th>
               <th>البُعد المحاسبي</th>
               <th>مركز التكلفة</th>
               <th>القيمة الموزعة</th>
@@ -314,7 +315,6 @@
   });
 
   function detectEmperorSession() {
-    // 1. فحص معاملات الرابط إن وجدت
     const params = new URLSearchParams(window.location.search);
     if (params.get('user') || params.get('username')) {
       return {
@@ -323,7 +323,6 @@
       };
     }
 
-    // 2. فحص جميع المفاتيح في ذاكرة المتصفح لاكتشاف جلسة إمبراطور تلقائياً
     const storages = [localStorage, sessionStorage];
     const ignoredKeys = ['emperor_bridge_id', 'emperor_cc_audit'];
 
@@ -346,12 +345,9 @@
               };
             }
           }
-        } catch (e) {
-          // تجاهل القيم النصية غير المنظمة في هذه المرحلة
-        }
+        } catch (e) {}
       }
 
-      // 3. فحص المفاتيح النصية المنفصلة (مثل username + role)
       const plainUser = store.getItem('username') || store.getItem('userName') || store.getItem('user_name') || store.getItem('emp_user') || store.getItem('loggedUser');
       const plainRole = store.getItem('role') || store.getItem('userRole') || store.getItem('user_role') || '';
       if (plainUser) {
@@ -443,13 +439,13 @@
       document.getElementById('stRefNo').textContent = trxData.refNo || '-';
       document.getElementById('stWarehouse').textContent = trxData.warehouse || '-';
       document.getElementById('stItemsCount').textContent = trxData.items.length;
+      document.getElementById('stDistLinesCount').textContent = '0';
 
       const totalCost = trxData.items.reduce((s, r) => s + (Number(r.totalCost) || 0), 0);
       document.getElementById('stTotalCost').textContent = totalCost.toFixed(2);
-      document.getElementById('stSheetTotal').textContent = '0.00';
 
       renderBaseItems(trxData.items);
-      document.getElementById('tableHint').textContent = `تم سحب ${trxData.items.length} صنف بنجاح. الخطوة التالية: تصدير شيت الإكسيل.`;
+      document.getElementById('tableHint').textContent = `تم سحب ${trxData.items.length} صنف شامل مراكز تكلفة المخازن. قم بتحميل شيت الإكسيل الآن.`;
       pingBridge();
     } catch (err) {
       alert('خطأ أثناء السحب: ' + err);
@@ -467,7 +463,7 @@
         <td>${item.detailPk}</td>
         <td>${item.itemCode}</td>
         <td>${item.itemName}</td>
-        <td>${item.qty}</td>
+        <td>${item.warehouseCostCenter || '-'}</td>
         <td>${Number(item.totalCost).toFixed(2)}</td>
         <td>-</td>
         <td>-</td>
@@ -484,30 +480,48 @@
       Serial: Number(it.serial),
       Item_Code: it.itemCode,
       Item_Name: it.itemName,
+      Warehouse_Cost_Center: it.warehouseCostCenter || '',
+      Category: it.category || '',
+      Remarks: it.remarks || '',
       Quantity: Number(it.qty),
       Total_Cost: Number(it.totalCost),
-      Dimension: '',
-      Cost_Center: '',
-      Value: Number(it.totalCost) || ''
+      Dimension_1: '',
+      Cost_Center_1: '',
+      Value_1: Number(it.totalCost) || '',
+      Dimension_2: '',
+      Cost_Center_2: '',
+      Value_2: ''
     }));
 
     const wb = XLSX.utils.book_new();
     const ws = XLSX.utils.json_to_sheet(rows);
     ws['!cols'] = [
-      { wch: 12 }, { wch: 8 }, { wch: 14 }, { wch: 38 },
-      { wch: 10 }, { wch: 14 }, { wch: 28 }, { wch: 28 }, { wch: 14 }
+      { wch: 11 }, // Detail_PK
+      { wch: 7 },  // Serial
+      { wch: 13 }, // Item_Code
+      { wch: 36 }, // Item_Name
+      { wch: 26 }, // Warehouse_Cost_Center
+      { wch: 24 }, // Category
+      { wch: 20 }, // Remarks
+      { wch: 9 },  // Quantity
+      { wch: 13 }, // Total_Cost
+      { wch: 26 }, // Dimension_1
+      { wch: 26 }, // Cost_Center_1
+      { wch: 13 }, // Value_1
+      { wch: 26 }, // Dimension_2
+      { wch: 26 }, // Cost_Center_2
+      { wch: 13 }  // Value_2
     ];
     XLSX.utils.book_append_sheet(wb, ws, 'Cost_Distribution');
 
     const guide = [
-      { البند: 'Detail_PK', الشرح: 'رقم السطر البرمجي في البودو - لا تقم بتعديله نهائياً' },
-      { البند: 'Dimension', الشرح: 'اكتب اسم البُعد المحاسبي أو رقمه كما يظهر في البودو' },
-      { البند: 'Cost_Center', الشرح: 'اكتب كود مركز التكلفة أو اسمه كما يظهر في قائمة البودو' },
-      { البند: 'Value', الشرح: 'القيمة المالية الموزعة لهذا السطر. يجب أن يساوي مجموع القيم لكل صنف إجمالي تكلفته' },
-      { البند: 'تقسيم الصنف', الشرح: 'لتوزيع صنف واحد على أكثر من مركز تكلفة، انسخ صف الصنف بالكامل بنفس الرقم البرمجي وضع مركز التكلفة والقيمة لكل جزء' }
+      { العمود: 'Detail_PK', الشرح: 'الرقم البرمجي للسطر في البودو - لا تقم بتعديله نهائياً' },
+      { العمود: 'Warehouse_Cost_Center', الشرح: 'مركز التكلفة المسجل من إدارة المخازن لتسهيل الفلترة والمراجعة' },
+      { العمود: 'Dimension_1 / Cost_Center_1 / Value_1', الشرح: 'بيانات سطر التوزيع الأول للصنف (إلزامي)' },
+      { العمود: 'Dimension_2 / Cost_Center_2 / Value_2', الشرح: 'بيانات سطر التوزيع الثاني للصنف (اختياري: اتركها فارغة إذا كان الصنف يحتاج سطراً واحداً فقط)' }
     ];
     const wsGuide = XLSX.utils.json_to_sheet(guide);
-    wsGuide['!cols'] = [{ wch: 18 }, { wch: 85 }];
+    wsGuide['!cols'] = [{ wch: 38 }, { wch: 80 }];
     XLSX.utils.book_append_sheet(wb, wsGuide, 'Instructions');
 
     XLSX.writeFile(wb, `Budu_CostCenters_Trx_${trxData.refNo || trxData.masterPk}.xlsx`);
@@ -533,85 +547,135 @@
     reader.readAsArrayBuffer(file);
   }
 
+  function parseCleanNumber(v) {
+    const cleaned = String(v ?? '').replace(/,/g, '').trim();
+    if (cleaned === '') return NaN;
+    return parseFloat(cleaned);
+  }
+
   function auditUploadedSheet(rawRows) {
     const itemMap = new Map();
     trxData.items.forEach(it => itemMap.set(String(it.detailPk), it));
 
-    const sumByPk = new Map();
-    let sheetGrandTotal = 0;
+    const expandedLines = [];
 
-    const processed = rawRows.map((r, idx) => {
+    rawRows.forEach((r, idx) => {
       const pk = String(r.Detail_PK || '').trim();
-      const dim = String(r.Dimension || '').trim();
-      const cc = String(r.Cost_Center || '').trim();
-      const rawVal = String(r.Value ?? '').replace(/,/g, '').trim();
-      const val = parseFloat(rawVal);
       const baseItem = itemMap.get(pk);
+      const totalCost = baseItem ? Number(baseItem.totalCost) : Number(r.Total_Cost || 0);
+      const whCostCenter = baseItem ? baseItem.warehouseCostCenter : String(r.Warehouse_Cost_Center || '').trim();
 
-      let errors = [];
-      if (!baseItem) errors.push('رقم السطر البرمجي غير موجود بالإذن');
-      if (!dim) errors.push('البُعد المحاسبي فارغ');
-      if (!cc) errors.push('مركز التكلفة فارغ');
-      if (isNaN(val) || val < 0) errors.push('قيمة غير صحيحة');
+      // دعم الصيغة الجديدة (سطرين) والصيغة القديمة (سطر واحد)
+      const dim1 = String(r.Dimension_1 ?? r.Dimension ?? '').trim();
+      const cc1 = String(r.Cost_Center_1 ?? r.Cost_Center ?? '').trim();
+      const val1 = parseCleanNumber(r.Value_1 !== undefined ? r.Value_1 : r.Value);
 
-      if (!isNaN(val)) {
-        sumByPk.set(pk, (sumByPk.get(pk) || 0) + val);
-        sheetGrandTotal += val;
+      const dim2 = String(r.Dimension_2 ?? '').trim();
+      const cc2 = String(r.Cost_Center_2 ?? '').trim();
+      const val2 = parseCleanNumber(r.Value_2);
+
+      const hasLine2 = Boolean(dim2 || cc2 || !isNaN(val2));
+
+      // فحص السطر الأول
+      const errors1 = [];
+      if (!baseItem) errors1.push('رقم السطر البرمجي غير موجود بالإذن');
+      if (!dim1) errors1.push('البُعد (1) فارغ');
+      if (!cc1) errors1.push('مركز التكلفة (1) فارغ');
+      if (isNaN(val1) || val1 < 0) errors1.push('القيمة (1) غير صحيحة');
+
+      const warnings1 = [];
+      if (!errors1.length && totalCost > 0) {
+        if (!hasLine2 && Math.abs(val1 - totalCost) > 0.05) {
+          warnings1.push(`تنبيه: القيمة (${val1}) تختلف عن تكلفة الصنف (${totalCost})`);
+        } else if (hasLine2 && !isNaN(val2)) {
+          const isSplitMatch = Math.abs((val1 + val2) - totalCost) <= 0.05;
+          const isDualFullMatch = Math.abs(val1 - totalCost) <= 0.05 && Math.abs(val2 - totalCost) <= 0.05;
+          if (!isSplitMatch && !isDualFullMatch) {
+            warnings1.push(`تنبيه: مجموع السطرين (${(val1 + val2).toFixed(2)}) يختلف عن تكلفة الصنف (${totalCost.toFixed(2)})`);
+          }
+        }
       }
 
-      return {
-        rowIndex: idx + 2,
+      expandedLines.push({
+        excelRow: idx + 2,
+        lineNo: 1,
         detailPk: pk,
         serial: baseItem ? baseItem.serial : r.Serial,
         itemCode: baseItem ? baseItem.itemCode : r.Item_Code,
         itemName: baseItem ? baseItem.itemName : r.Item_Name,
-        qty: baseItem ? baseItem.qty : r.Quantity,
-        totalCost: baseItem ? Number(baseItem.totalCost) : Number(r.Total_Cost || 0),
-        dimension: dim,
-        costCenter: cc,
-        value: isNaN(val) ? 0 : val,
-        errors
-      };
-    });
+        warehouseCostCenter: whCostCenter,
+        totalCost,
+        dimension: dim1,
+        costCenter: cc1,
+        value: isNaN(val1) ? 0 : val1,
+        errors: errors1,
+        warnings: warnings1
+      });
 
-    processed.forEach(row => {
-      if (row.totalCost > 0 && itemMap.has(row.detailPk)) {
-        const distributed = sumByPk.get(row.detailPk) || 0;
-        if (Math.abs(distributed - row.totalCost) > 0.05) {
-          row.errors.push(`فرق توزيع (${distributed.toFixed(2)} من ${row.totalCost.toFixed(2)})`);
-        }
+      // فحص السطر الثاني إن وجد
+      if (hasLine2) {
+        const errors2 = [];
+        if (!baseItem) errors2.push('رقم السطر البرمجي غير موجود بالإذن');
+        if (!dim2) errors2.push('البُعد (2) فارغ');
+        if (!cc2) errors2.push('مركز التكلفة (2) فارغ');
+        if (isNaN(val2) || val2 < 0) errors2.push('القيمة (2) غير صحيحة');
+
+        expandedLines.push({
+          excelRow: idx + 2,
+          lineNo: 2,
+          detailPk: pk,
+          serial: baseItem ? baseItem.serial : r.Serial,
+          itemCode: baseItem ? baseItem.itemCode : r.Item_Code,
+          itemName: baseItem ? baseItem.itemName : r.Item_Name,
+          warehouseCostCenter: whCostCenter,
+          totalCost,
+          dimension: dim2,
+          costCenter: cc2,
+          value: isNaN(val2) ? 0 : val2,
+          errors: errors2,
+          warnings: []
+        });
       }
     });
 
-    document.getElementById('stSheetTotal').textContent = sheetGrandTotal.toFixed(2);
-    validatedRows = processed;
+    validatedRows = expandedLines;
+    document.getElementById('stDistLinesCount').textContent = expandedLines.length;
 
-    const errorCount = processed.filter(r => r.errors.length > 0).length;
+    const hardErrorCount = expandedLines.filter(r => r.errors.length > 0).length;
+    const warningCount = expandedLines.filter(r => r.warnings.length > 0).length;
+
     const tbody = document.getElementById('tableBody');
-    tbody.innerHTML = processed.map(r => `
-      <tr>
-        <td>${r.serial}</td>
-        <td>${r.detailPk}</td>
-        <td>${r.itemCode}</td>
-        <td>${r.itemName}</td>
-        <td>${r.qty}</td>
-        <td>${r.totalCost.toFixed(2)}</td>
-        <td>${r.dimension || '-'}</td>
-        <td>${r.costCenter || '-'}</td>
-        <td>${r.value.toFixed(2)}</td>
-        <td>${r.errors.length === 0
-          ? '<span class="badge-ok">مطابق وجاهز</span>'
-          : `<span class="badge-err">${r.errors.join(' | ')}</span>`}
-        </td>
-      </tr>
-    `).join('');
+    tbody.innerHTML = expandedLines.map(r => {
+      let statusHtml = '<span class="badge-ok">مطابق وجاهز</span>';
+      if (r.errors.length > 0) {
+        statusHtml = `<span class="badge-err">${r.errors.join(' | ')}</span>`;
+      } else if (r.warnings.length > 0) {
+        statusHtml = `<span class="badge-warn">${r.warnings.join(' | ')}</span>`;
+      }
+      return `
+        <tr>
+          <td>${r.serial}</td>
+          <td><span class="badge-line">سطر ${r.lineNo}</span></td>
+          <td>${r.itemCode}</td>
+          <td>${r.itemName}</td>
+          <td>${r.warehouseCostCenter || '-'}</td>
+          <td>${r.totalCost.toFixed(2)}</td>
+          <td>${r.dimension || '-'}</td>
+          <td>${r.costCenter || '-'}</td>
+          <td>${r.value.toFixed(2)}</td>
+          <td>${statusHtml}</td>
+        </tr>
+      `;
+    }).join('');
 
-    if (processed.length > 0 && errorCount === 0) {
+    if (expandedLines.length > 0 && hardErrorCount === 0) {
       document.getElementById('btnExecute').disabled = false;
-      document.getElementById('tableHint').textContent = `تم تدقيق ${processed.length} سطر توزيع بنجاح وبدون أي فروقات محاسبية.`;
+      document.getElementById('tableHint').textContent = warningCount > 0
+        ? `تم تجهيز ${expandedLines.length} سطر توزيع مع وجود ${warningCount} تنبيه فروقات قيم (يمكنك المتابعة أو تعديل الشيت).`
+        : `تم تدقيق ${expandedLines.length} سطر توزيع بنجاح وجاهز للإرسال إلى البودو.`;
     } else {
       document.getElementById('btnExecute').disabled = true;
-      document.getElementById('tableHint').textContent = `تم اكتشاف ${errorCount} سطر به أخطاء. يرجى تصحيح الشيت وإعادة رفعه.`;
+      document.getElementById('tableHint').textContent = `تم اكتشاف ${hardErrorCount} سطر به بيانات ناقصة أو غير صحيحة. يرجى تصحيح الشيت وإعادة رفعه.`;
     }
   }
 
@@ -683,10 +747,10 @@
       return `
         <tr>
           <td>${r.serial}</td>
-          <td>${r.detailPk}</td>
+          <td><span class="badge-line">سطر ${r.lineNo}</span></td>
           <td>${r.itemCode}</td>
           <td>${r.itemName}</td>
-          <td>${r.qty}</td>
+          <td>${r.warehouseCostCenter || '-'}</td>
           <td>${r.totalCost.toFixed(2)}</td>
           <td>${r.dimension}</td>
           <td>${r.costCenter}</td>
@@ -700,9 +764,11 @@
   function exportExceptions() {
     const failed = executionResults.filter(r => r.status === 'ERR').map(r => ({
       Detail_PK: r.detailPk,
+      Line_No: r.lineNo,
       Serial: r.serial,
       Item_Code: r.itemCode,
       Item_Name: r.itemName,
+      Warehouse_Cost_Center: r.warehouseCostCenter,
       Dimension: r.dimension,
       Cost_Center: r.costCenter,
       Value: r.value,
